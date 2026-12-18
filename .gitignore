@@ -31,20 +31,12 @@
 *.out
 *.app
 
-# CMake
+# SCons
 build/
+.sconsign*
 
 # VS Code
 .vscode/
-
-edb
-
-# ExistOS
-*.sys
-*.sb
-
-# Nix outputs
-result
 
 edb
 

@@ -13,11 +13,11 @@ Flashing ExistOS firmware to HP39gII.
 
 ## Compiling
 
+```bash
+scons
 ```
-mkdir build
-cmake -B build
-cmake --build build
-```
+
+The built binary is output to `build/edb`.
 
 ## Flashing Firmware
 

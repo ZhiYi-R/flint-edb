@@ -5,6 +5,6 @@ stdenv.mkDerivation {
     src = ./.;
     builder = ./builder.sh;
     buildInputs = [
-        cmake
+        scons
     ];
 }
