@@ -137,7 +137,7 @@ int EDBInterface::flash(flashImg item) {
     uint32_t page_cnt = item.toPage;
     uint32_t block_cnt = page_cnt / 64;
     uint32_t last_block = 0;
-    do {
+    while (true) {
         block_cnt = page_cnt / 64;
 
         st = getTime();
@@ -146,18 +146,34 @@ int EDBInterface::flash(flashImg item) {
         memset(cmdbuf, 0, 64);
 
         cnt = fread(sendBuf, 1, BIN_BLOB_SIZE, item.f);
+        if (cnt == 0) {
+            break;
+        }
         chksum = blockChksum(sendBuf, BIN_BLOB_SIZE);
 
-        this->wrDat(sendBuf, BIN_BLOB_SIZE);
-
-        this->wrStr("BUFCHK\n");
-
-        this->rdDat(cmdbuf, 10, &rbcnt);
-
-        sscanf(cmdbuf, "CHKSUM:%02x\n", &rcshkdum);
-
-        if (rcshkdum != chksum) {
-            printf("chksum error: expecting %02x, got %02x instead\n", chksum, rcshkdum);
+        constexpr int kMaxChunkRetries = 3;
+        bool chunk_ok = false;
+        for (int attempt = 0; attempt < kMaxChunkRetries; ++attempt) {
+            this->wrDat(sendBuf, BIN_BLOB_SIZE);
+            this->wrStr("BUFCHK\n");
+            memset(cmdbuf, 0, sizeof(cmdbuf));
+            this->rdDat(cmdbuf, 12, &rbcnt);
+            rcshkdum = 0xFFFFFFFFu;
+            if (sscanf(cmdbuf, "CHKSUM:%02x\n", &rcshkdum) == 1 && rcshkdum == chksum) {
+                chunk_ok = true;
+                break;
+            }
+            printf("\nchksum error at page %u (attempt %d/%d): expecting %02x, got %02x (%s)\n",
+                   page_cnt, attempt + 1, kMaxChunkRetries, chksum, rcshkdum, cmdbuf);
+            if (attempt + 1 < kMaxChunkRetries) {
+                this->wrStr("RESETDBUF\n");
+                if (!this->waitStr((char *)"READY\n")) {
+                    cout << "Device not responding during chunk retry." << endl;
+                    return false;
+                }
+            }
+        }
+        if (!chunk_ok) {
             return false;
         }
 
@@ -181,7 +197,10 @@ int EDBInterface::flash(flashImg item) {
         }
 
         if (page_cnt % 200 == 0) {
-            long long speed = BIN_BLOB_SIZE / (getTime() - st);
+            long long elapsed = getTime() - st;
+            if (elapsed <= 0) elapsed = 1;
+            long long speed = BIN_BLOB_SIZE / elapsed;
+            if (speed <= 0) speed = 1;
             cout << "Upload: " << ftell(item.f) << "/" << fsize;
             cout << " Page: " << page_cnt << " Block: " << block_cnt;
             printf("  chksum: %02x==%02x, %lld KB/s", chksum, rcshkdum, speed);
@@ -191,7 +210,9 @@ int EDBInterface::flash(flashImg item) {
 
         page_cnt += BIN_BLOB_SIZE / 2048;
         last_block = block_cnt;
-    } while (cnt > 0);
+    }
+
+    printf("\nUpload complete: %zu/%zu bytes (last page %u)\n", fsize, fsize, page_cnt);
 
     if (item.bootImg) {
         cout << "\nSetting NCB..." << endl;

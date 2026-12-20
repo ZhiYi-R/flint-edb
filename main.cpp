@@ -45,7 +45,7 @@ int main(int argc, char *argv[]) {
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-f") == 0) {
-            if (i + 2 > argc) {
+            if (i + 2 >= argc) {
                 showUsage();
                 return -1;
             }
@@ -97,9 +97,22 @@ int main(int argc, char *argv[]) {
     }
 
     edb.vm_suspend();
-    for (flashImg &item : imglist) {
-        edb.flash(item);
+    bool ok = true;
+    for (size_t idx = 0; idx < imglist.size(); ++idx) {
+        flashImg &item = imglist[idx];
+        if (!edb.flash(item)) {
+            fprintf(stderr, "\nFlash failed for %s; aborting without reboot.\n", item.filename);
+            ok = false;
+            for (size_t j = idx; j < imglist.size(); ++j) {
+                if (imglist[j].f) {
+                    fclose(imglist[j].f);
+                    imglist[j].f = nullptr;
+                }
+            }
+            break;
+        }
         int ret = fclose(item.f);
+        item.f = nullptr;
         if (ret) {
             printf("fclose(item.f) failed with code %d\n", ret);
         }
@@ -107,11 +120,11 @@ int main(int argc, char *argv[]) {
     // edb.vm_reset();
     // edb.vm_resume();
 
-    if (reboot) {
+    if (ok && reboot) {
         edb.reboot();
     }
 
     edb.close();
 
-    return 0;
+    return ok ? 0 : 1;
 }
