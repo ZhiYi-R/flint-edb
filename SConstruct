@@ -1,5 +1,5 @@
 # -*- mode: python; coding: utf-8 -*-
-"""ExistOS Dump Bridge (edb) standalone SCons build."""
+"""FlintOS Dump Bridge (edb) standalone SCons build."""
 
 import os
 

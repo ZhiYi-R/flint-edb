@@ -302,7 +302,7 @@ int EDBInterface::open() {
             while (fgets(line, sizeof(line), lsblkFile)) { // iterate through every line
                 // check if this line is what we are looking for
                 if (strstr(line, "HOTPLUG=\"1\"") != nullptr &&     // Is a USB device?
-                    strstr(line, "ExistOS") != nullptr /*&&*/       // Vendor should contain "ExistOS"
+                    (strstr(line, "FlintOS") != nullptr || strstr(line, "ExistOS") != nullptr) /*&&*/ // Accept FlintOS and legacy ExistOS USB MSC vendors
                     /*strstr(line, "EOSRECDISK")    != nullptr*/) { // Label should contain "EOSRECDISK"
 
                     char *position = strstr(line, "KNAME=\""); // locate where 'KNAME="' starts
@@ -364,7 +364,7 @@ int EDBInterface::open() {
         while (fgets(line, sizeof(line), lsblkFile)) {  // iterate through every line
             // check if this line is what we are looking for
             if (strstr(line, "HOTPLUG=\"1\"") != nullptr &&  // Is a USB device?
-                strstr(line, "ExistOS")       != nullptr /*&&*/  // Vendor should contain "ExistOS"
+                (strstr(line, "FlintOS") != nullptr || strstr(line, "ExistOS") != nullptr) /*&&*/ // Accept FlintOS and legacy ExistOS USB MSC vendors
                 /*strstr(line, "EOSRECDISK")    != nullptr*/) {  // Label should contain "EOSRECDISK"
 
                 char *position = strstr(line, "MOUNTPOINTS=\"");  // locate where 'KNAME="' starts
